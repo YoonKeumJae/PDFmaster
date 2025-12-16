@@ -1,0 +1,87 @@
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Bearer 토큰 기반 인증. 대부분의 서버 엔드포인트에서 Bearer 인증을 사용합니다."
+  parameters:
+    jobId:
+      name: jobId
+      in: path
+      required: true
+      schema:
+        type: string
+      description: "작업 식별자 (서버에서 생성되거나 클라이언트가 제공)."
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        errorCode:
+          type: string
+          description: "표준화된 오류 코드(EX: ERR_ENCRYPTED, ERR_TOO_LARGE)."
+        message:
+          type: string
+          description: "사용자에게 표시할 친절한 오류 메시지(한국어 권장)."
+        detail:
+          type: string
+          description: "내부용 추가 정보(로그 ID 등, 사용자에게는 노출하지 않을 수 있음)."
+      required: [errorCode, message]
+      description: "표준 오류 응답 형식"
+    JobAccepted:
+      type: object
+      properties:
+        jobId:
+          type: string
+          description: "생성된 작업 ID"
+        status:
+          type: string
+          description: "초기 상태 (예: accepted)"
+      required: [jobId, status]
+    JobStatus:
+      type: object
+      properties:
+        jobId:
+          type: string
+        status:
+          type: string
+          description: "예: pending, processing, completed, failed"
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+        resultUrl:
+          type: string
+          description: "처리가 끝난 후 다운로드 가능한 URL (인증 필요할 수 있음)."
+      required: [jobId, status, progress]
+  responses:
+    BadRequest:
+      description: "잘못된 요청"
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: "인증 실패"
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: "리소스 없음"
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    JobAcceptedResponse:
+      description: "작업 접수 응답"
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/JobAccepted'
+    JobStatusResponse:
+      description: "작업 상태 응답"
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/JobStatus'

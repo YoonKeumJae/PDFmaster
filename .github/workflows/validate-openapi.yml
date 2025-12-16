@@ -1,0 +1,37 @@
+name: Validate OpenAPI specs
+
+on:
+    push:
+        paths:
+            - "specs/**"
+            - ".github/workflows/**"
+            - "package.json"
+    pull_request:
+        paths:
+            - "specs/**"
+            - ".github/workflows/**"
+            - "package.json"
+
+jobs:
+    validate:
+        runs-on: ubuntu-latest
+        steps:
+            - name: 체크아웃
+              uses: actions/checkout@v4
+
+            - name: Node.js 설정
+              uses: actions/setup-node@v4
+              with:
+                  node-version: "18"
+
+            - name: 의존성 설치
+              run: |
+                  npm ci
+
+            - name: OpenAPI 스펙 검증
+              run: |
+                  npm run validate-specs
+
+            - name: OpenAPI 스펙 번들 (선택)
+              run: |
+                  npm run bundle-specs

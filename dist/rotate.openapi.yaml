@@ -1,0 +1,159 @@
+openapi: 3.0.3
+info:
+  title: PDFmaster - Rotate API
+  version: 1.0.0
+  description: |
+    PDF 회전 기능용 API 문서입니다. 페이지별 또는 전체 페이지 회전 명령을 받아 회전된 PDF를 생성합니다.
+    클라이언트 처리 권장이지만 서버에서 처리하는 경우를 위한 job 엔드포인트를 제공합니다.
+servers:
+  - url: 'https://api.example.com'
+    description: 프로덕션 서버(예시)
+paths:
+  /api/rotate:
+    post:
+      summary: PDF 회전 작업 생성
+      description: |
+        PDF 파일과 회전 명령(예: [{"page":1,"angle":90}, {"page":3,"angle":180}] )을 보내 회전 작업을 생성합니다.
+        `clientSide` 플래그가 true이면 클라이언트에서 처리된 것으로 표시됩니다.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 업로드할 원본 PDF 파일
+                operations:
+                  type: string
+                  description: |
+                    회전 작업 배열(JSON 문자열). 예: '[{"page":1,"angle":90},{"page":3,"angle":180}]'.
+                clientSide:
+                  type: boolean
+                  description: 클라이언트에서 처리했음을 표시 (옵션)
+      x-curl-request: |
+        curl -X POST "https://api.example.com/api/rotate" \
+          -H "Authorization: Bearer $TOKEN" \
+          -F "file=@document.pdf" \
+          -F "operations=[{\"page\":1,\"angle\":90},{\"page\":3,\"angle\":180}]"
+      x-response-example:
+        summary: 작업 접수 응답 예시
+        value: |
+          { "jobId": "job-rotate-001", "status": "accepted" }
+      responses:
+        '202':
+          description: 작업 접수 응답
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jobId:
+                    type: string
+                    description: 생성된 작업 ID
+                  status:
+                    type: string
+                    description: '초기 상태 (예: accepted)'
+                required:
+                  - jobId
+                  - status
+        '400':
+          description: 잘못된 요청
+          content:
+            application/json:
+              schema:
+                $ref: '#/paths/~1api~1rotate/post/responses/413/content/application~1json/schema'
+        '401':
+          description: 인증 실패
+          content:
+            application/json:
+              schema:
+                $ref: '#/paths/~1api~1rotate/post/responses/413/content/application~1json/schema'
+        '413':
+          description: 파일 크기 초과 (ERR_TOO_LARGE)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errorCode:
+                    type: string
+                    description: '표준화된 오류 코드(EX: ERR_ENCRYPTED, ERR_TOO_LARGE).'
+                  message:
+                    type: string
+                    description: 사용자에게 표시할 친절한 오류 메시지(한국어 권장).
+                  detail:
+                    type: string
+                    description: '내부용 추가 정보(로그 ID 등, 사용자에게는 노출하지 않을 수 있음).'
+                required:
+                  - errorCode
+                  - message
+                description: 표준 오류 응답 형식
+  '/api/rotate/{jobId}/status':
+    get:
+      summary: 회전 작업 상태 조회
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: 작업 식별자 (서버에서 생성되거나 클라이언트가 제공).
+      responses:
+        '200':
+          description: 작업 상태 응답
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jobId:
+                    type: string
+                  status:
+                    type: string
+                    description: '예: pending, processing, completed, failed'
+                  progress:
+                    type: integer
+                    minimum: 0
+                    maximum: 100
+                  resultUrl:
+                    type: string
+                    description: 처리가 끝난 후 다운로드 가능한 URL (인증 필요할 수 있음).
+                required:
+                  - jobId
+                  - status
+                  - progress
+        '404':
+          description: 리소스 없음
+          content:
+            application/json:
+              schema:
+                $ref: '#/paths/~1api~1rotate/post/responses/413/content/application~1json/schema'
+  '/api/rotate/{jobId}/download':
+    get:
+      summary: 회전 결과 다운로드
+      parameters:
+        - $ref: '#/paths/~1api~1rotate~1%7BjobId%7D~1status/get/parameters/0'
+      responses:
+        '200':
+          description: 회전된 PDF 파일 (application/pdf)
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/paths/~1api~1rotate~1%7BjobId%7D~1status/get/responses/404'
+      x-curl-request: |
+        curl -H "Authorization: Bearer $TOKEN" -o document_rotated.pdf "https://api.example.com/api/rotate/job-rotate-001/download"
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Bearer 토큰 기반 인증. 대부분의 서버 엔드포인트에서 Bearer 인증을 사용합니다.

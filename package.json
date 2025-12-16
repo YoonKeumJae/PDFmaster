@@ -1,0 +1,12 @@
+{
+  "name": "pdfmaster-specs",
+  "version": "0.1.0",
+  "private": true,
+  "devDependencies": {
+    "swagger-cli": "^4.0.4"
+  },
+  "scripts": {
+    "validate-specs": "npx swagger-cli validate specs/001-pdf-merge/api.yaml && npx swagger-cli validate specs/002-pdf-split/api.yaml && npx swagger-cli validate specs/003-pdf-rotate/api.yaml && npx swagger-cli validate specs/004-pdf-reorder/api.yaml",
+    "bundle-specs": "mkdir -p dist && npx swagger-cli bundle specs/001-pdf-merge/api.yaml -o dist/merge.openapi.yaml --type yaml && npx swagger-cli bundle specs/002-pdf-split/api.yaml -o dist/split.openapi.yaml --type yaml && npx swagger-cli bundle specs/003-pdf-rotate/api.yaml -o dist/rotate.openapi.yaml --type yaml && npx swagger-cli bundle specs/004-pdf-reorder/api.yaml -o dist/reorder.openapi.yaml --type yaml"
+  }
+}

@@ -1,0 +1,165 @@
+openapi: 3.0.3
+info:
+  title: PDFmaster - Reorder API
+  version: 1.0.0
+  description: |
+    PDF 페이지 재정렬 기능용 API 문서입니다. 페이지 순서를 변경하거나 삭제/복제 등의 작업을 받아 재정렬된 PDF를 생성합니다.
+    클라이언트 처리 권장이지만 서버에서 처리하는 경우를 위한 job 엔드포인트를 제공합니다.
+servers:
+  - url: 'https://api.example.com'
+    description: 프로덕션 서버(예시)
+paths:
+  /api/reorder:
+    post:
+      summary: 재정렬 작업 생성
+      description: |
+        PDF 파일과 재정렬 명세(예: 새로운 페이지 순서 배열 또는 작업 배열)를 보내 재정렬 작업을 생성합니다.
+        예시 요청: { "order": [3,1,2,4] } 또는
+        { "operations": [{"type":"move","from":5,"to":2},{"type":"delete","page":7} ] }
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 업로드할 원본 PDF 파일
+                order:
+                  type: array
+                  items:
+                    type: integer
+                  description: 새 페이지 순서(1 기반 인덱스). `operations`와 상호배타적일 수 있음.
+                operations:
+                  type: string
+                  description: |
+                    작업 배열(JSON 문자열) — 예: '[{"type":"move","from":5,"to":2}]'
+                clientSide:
+                  type: boolean
+                  description: 클라이언트에서 처리했음을 표시 (옵션)
+      x-curl-request: |
+        curl -X POST "https://api.example.com/api/reorder" \
+          -H "Authorization: Bearer $TOKEN" \
+          -F "file=@document.pdf" \
+          -F "order=[3,1,2,4]"
+      x-response-example:
+        summary: 작업 접수 응답 예시
+        value: |
+          { "jobId": "job-reorder-001", "status": "accepted" }
+      responses:
+        '202':
+          description: 작업 접수 응답
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jobId:
+                    type: string
+                    description: 생성된 작업 ID
+                  status:
+                    type: string
+                    description: '초기 상태 (예: accepted)'
+                required:
+                  - jobId
+                  - status
+        '400':
+          description: 잘못된 요청
+          content:
+            application/json:
+              schema:
+                $ref: '#/paths/~1api~1reorder/post/responses/413/content/application~1json/schema'
+        '401':
+          description: 인증 실패
+          content:
+            application/json:
+              schema:
+                $ref: '#/paths/~1api~1reorder/post/responses/413/content/application~1json/schema'
+        '413':
+          description: 파일 크기 초과 (ERR_TOO_LARGE)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errorCode:
+                    type: string
+                    description: '표준화된 오류 코드(EX: ERR_ENCRYPTED, ERR_TOO_LARGE).'
+                  message:
+                    type: string
+                    description: 사용자에게 표시할 친절한 오류 메시지(한국어 권장).
+                  detail:
+                    type: string
+                    description: '내부용 추가 정보(로그 ID 등, 사용자에게는 노출하지 않을 수 있음).'
+                required:
+                  - errorCode
+                  - message
+                description: 표준 오류 응답 형식
+  '/api/reorder/{jobId}/status':
+    get:
+      summary: 재정렬 작업 상태 조회
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: 작업 식별자 (서버에서 생성되거나 클라이언트가 제공).
+      responses:
+        '200':
+          description: 작업 상태 응답
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jobId:
+                    type: string
+                  status:
+                    type: string
+                    description: '예: pending, processing, completed, failed'
+                  progress:
+                    type: integer
+                    minimum: 0
+                    maximum: 100
+                  resultUrl:
+                    type: string
+                    description: 처리가 끝난 후 다운로드 가능한 URL (인증 필요할 수 있음).
+                required:
+                  - jobId
+                  - status
+                  - progress
+        '404':
+          description: 리소스 없음
+          content:
+            application/json:
+              schema:
+                $ref: '#/paths/~1api~1reorder/post/responses/413/content/application~1json/schema'
+  '/api/reorder/{jobId}/download':
+    get:
+      summary: 재정렬 결과 다운로드
+      parameters:
+        - $ref: '#/paths/~1api~1reorder~1%7BjobId%7D~1status/get/parameters/0'
+      responses:
+        '200':
+          description: 재정렬된 PDF 파일 (application/pdf)
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/paths/~1api~1reorder~1%7BjobId%7D~1status/get/responses/404'
+      x-curl-request: |
+        curl -H "Authorization: Bearer $TOKEN" -o document_reordered.pdf "https://api.example.com/api/reorder/job-reorder-001/download"
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Bearer 토큰 기반 인증. 대부분의 서버 엔드포인트에서 Bearer 인증을 사용합니다.
